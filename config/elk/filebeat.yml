@@ -1,0 +1,18 @@
+filebeat.autodiscover:
+  providers:
+    - type: docker
+      templates:
+        - condition:
+            regexp:
+              docker.container.name: '^dpib-(postgres|clickhouse|airflow|redis|grafana|prometheus|alertmanager|statsd|node|cadvisor)'
+          config:
+            - type: filestream
+              id: container-${data.docker.container.id}
+              parsers:
+                - container: ~
+              paths:
+                - /var/lib/docker/containers/${data.docker.container.id}/*-json.log
+              processors:
+                - add_docker_metadata: ~
+output.logstash:
+  hosts: ["logstash:5044"]

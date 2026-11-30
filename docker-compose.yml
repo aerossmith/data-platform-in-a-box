@@ -72,6 +72,82 @@ x-airflow-common: &airflow-common
 
 services:
 
+  # Необязательная учебная подсистема журналирования, только локальный доступ.
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.5
+    profiles: ["logging"]
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9200/_cluster/health > /dev/null"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+    networks: [dpib_net]
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.15.5
+    profiles: ["logging"]
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      NODE_OPTIONS: "--max-old-space-size=512"
+    ports:
+      - "127.0.0.1:5601:5601"
+    mem_limit: 1g
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    networks: [dpib_net]
+
+  logging-init:
+    image: curlimages/curl:8.10.1
+    profiles: ["logging"]
+    entrypoint: ["sh", "/config/init.sh"]
+    volumes:
+      - ./config/elk/init.sh:/config/init.sh:ro
+      - ./config/elk/ilm-policy.json:/config/ilm-policy.json:ro
+      - ./config/elk/index-template.json:/config/index-template.json:ro
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    networks: [dpib_net]
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.15.5
+    profiles: ["logging"]
+    environment:
+      LS_JAVA_OPTS: "-Xms256m -Xmx256m"
+      XPACK_MONITORING_ENABLED: "false"
+    volumes:
+      - ./config/elk/logstash.conf:/usr/share/logstash/pipeline/logstash.conf:ro
+    mem_limit: 768m
+    depends_on:
+      logging-init:
+        condition: service_completed_successfully
+    networks: [dpib_net]
+
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:8.15.5
+    profiles: ["logging"]
+    user: root
+    command: ["-e", "--strict.perms=false"]
+    volumes:
+      - ./config/elk/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - filebeat_data:/usr/share/filebeat/data
+    mem_limit: 256m
+    depends_on:
+      - logstash
+    networks: [dpib_net]
+
   # ========== CORE ==========
 
   postgres:
@@ -382,6 +458,8 @@ networks:
     driver: bridge
 
 volumes:
+  elasticsearch_data:
+  filebeat_data:
   postgres_data:
     name: dpib_postgres_data
   clickhouse_data:

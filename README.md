@@ -114,6 +114,28 @@ make clickhouse-bootstrap
 
 ### Доступ к сервисам
 
+Необязательный учебный профиль журналирования запускается отдельно из WSL:
+
+```bash
+docker compose --profile logging up -d elasticsearch logging-init kibana logstash filebeat
+```
+
+Kibana доступна на `http://localhost:5601`. В разделе Discover создайте data
+view `dpib-logs-*` с временным полем `@timestamp`. Filebeat читает Docker
+stdout/stderr контейнеров DPIB и передаёт события через Logstash. Файлы задач
+Airflow и файловые журналы ClickHouse отдельно не собираются. Старые Docker
+журналы также могут быть загружены. Индексы удаляются по ILM после трёх дней
+с момента создания индекса, не даты события; это не жёсткий лимит размера.
+Elasticsearch и Kibana опубликованы только на localhost, но авторизация
+отключена: это только для локальной песочницы. Filebeat имеет доступ к Docker
+socket и журналам хоста; read-only mount сокета не ограничивает Docker API.
+Не используйте профиль для чувствительных данных или недоверенных пользователей.
+Остановить только сервисы профиля без удаления данных:
+
+```bash
+docker compose --profile logging stop filebeat logstash kibana elasticsearch
+```
+
 | Сервис | URL | Учётка |
 |---|---|---|
 | PostgreSQL | `localhost:5432` | локальные переменные из `.env` |

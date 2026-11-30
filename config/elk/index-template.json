@@ -1,0 +1,1 @@
+{"index_patterns":["dpib-logs-*"],"template":{"settings":{"index.lifecycle.name":"dpib-logs","number_of_shards":1,"number_of_replicas":0}}}
