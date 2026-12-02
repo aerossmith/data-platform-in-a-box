@@ -139,14 +139,20 @@ def trudvsem_vacancies_snapshot():
                         f"«Работа России» вернула status={payload.get('status')} для page={page}"
                     )
 
-                items = payload.get("results", {}).get("vacancies", [])
+                results = payload.get("results")
+                if not isinstance(results, dict) or not isinstance(results.get("vacancies"), list):
+                    raise RuntimeError(f"«Работа России»: некорректный список вакансий на page={page}")
+                items = results["vacancies"]
                 if not items:
                     break
 
                 for item in items:
                     vacancy = _without_contacts(item.get("vacancy", item))
-                    vacancy_id = str(vacancy.get("id", "")).strip()
-                    if not vacancy_id or vacancy_id in seen_ids:
+                    raw_id = vacancy.get("id")
+                    vacancy_id = str(raw_id).strip() if raw_id is not None else ""
+                    if not vacancy_id:
+                        raise RuntimeError(f"«Работа России»: вакансия без id на page={page}")
+                    if vacancy_id in seen_ids:
                         continue
                     rows.append(
                         {
@@ -160,8 +166,8 @@ def trudvsem_vacancies_snapshot():
                     )
                     seen_ids.add(vacancy_id)
 
-                total = int(payload.get("meta", {}).get("total", 0) or 0)
-                if len(items) < PAGE_SIZE or (page + 1) * PAGE_SIZE >= total:
+                total = (payload.get("meta") or {}).get("total")
+                if len(items) < PAGE_SIZE or (total is not None and (page + 1) * PAGE_SIZE >= int(total)):
                     break
                 time.sleep(0.5)
 

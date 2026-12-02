@@ -177,6 +177,8 @@ fi
         bash_command=f"cd {DBT_TMP} && dbt test {PF} --select silver 2>&1")
     run_gold     = BashOperator(task_id="dbt_run_gold",
         bash_command=f"cd {DBT_TMP} && dbt run  {PF} --select gold 2>&1")
+    test_gold    = BashOperator(task_id="dbt_test_gold",
+        bash_command=f"cd {DBT_TMP} && dbt test {PF} --select gold 2>&1")
 
     @task
     def check_silver(bronze_stats: dict[str, Any]) -> dict[str, Any]:
@@ -249,7 +251,7 @@ fi
         >> dbt_deps
         >> run_staging >> test_staging
         >> run_silver  >> test_silver
-        >> run_gold    >> silver_check
+        >> run_gold >> test_gold >> silver_check
     )
 
 

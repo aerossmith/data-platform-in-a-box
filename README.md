@@ -55,6 +55,7 @@ HH.ru (каждые 4 часа, cron: 0 */4 * * *)
                                       ├── dbt_run_silver   source silver + silver_vacancies_unified
                                       ├── dbt_test_silver  grain уникальность + контракт
                                       ├── dbt_run_gold     gold_skills_top + gold_vacancies_latest
+                                      ├── dbt_test_gold    проверки витрин Gold
                                       └── check_silver     контрольный SELECT + grain
 
 «Работа России» (каждые 6 часов, cron: 40 */6 * * *)
@@ -80,6 +81,10 @@ dpib_silver       silver_vacancies_unified table общий контракт HH 
 dpib_gold         gold_skills_top         table  топ навыков по latest-снапшоту
 dpib_gold         gold_vacancies_latest   table  latest-вакансии двух источников
 ```
+
+`gold_vacancies_latest` содержит вакансии, наблюдавшиеся за последние 30 суток
+на момент пересборки. Это не подтверждает, что вакансия ещё открыта. История
+снимков сохраняется в Bronze и Silver; она не удаляется фильтром Gold.
 
 ---
 
@@ -117,23 +122,28 @@ make clickhouse-bootstrap
 Необязательный учебный профиль журналирования запускается отдельно из WSL:
 
 ```bash
-docker compose --profile logging up -d elasticsearch logging-init kibana logstash filebeat
+docker compose --profile logging up -d elasticsearch logging-init kibana logstash filebeat filebeat-airflow
 ```
 
 Kibana доступна на `http://localhost:5601`. В разделе Discover создайте data
 view `dpib-logs-*` с временным полем `@timestamp`. Filebeat читает Docker
-stdout/stderr контейнеров DPIB и передаёт события через Logstash. Файлы задач
-Airflow и файловые журналы ClickHouse отдельно не собираются. Старые Docker
+stdout/stderr выбранных контейнеров DPIB и передаёт события через Logstash.
+Дополнительно настроено чтение файловых журналов Airflow и ClickHouse; доставку
+каждого типа событий нужно проверить после запуска. Отдельный `filebeat-airflow`
+имеет собственный реестр и не задерживает сбор остальных журналов, пока
+сканирует файловую историю Airflow. Старые Docker
 журналы также могут быть загружены. Индексы удаляются по ILM после трёх дней
 с момента создания индекса, не даты события; это не жёсткий лимит размера.
 Elasticsearch и Kibana опубликованы только на localhost, но авторизация
 отключена: это только для локальной песочницы. Filebeat имеет доступ к Docker
 socket и журналам хоста; read-only mount сокета не ограничивает Docker API.
 Не используйте профиль для чувствительных данных или недоверенных пользователей.
+Подробности установки, настройки и диагностики — в
+[runbooks/elk-local-logging.md](./runbooks/elk-local-logging.md).
 Остановить только сервисы профиля без удаления данных:
 
 ```bash
-docker compose --profile logging stop filebeat logstash kibana elasticsearch
+docker compose --profile logging stop filebeat-airflow filebeat logstash kibana elasticsearch
 ```
 
 | Сервис | URL | Учётка |

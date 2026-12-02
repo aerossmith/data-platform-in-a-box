@@ -154,6 +154,7 @@ Ingest заканчивается в Bronze. Общий контракт стр�
 | `dbt_run_silver` | Bash | dbt run silver → source silver + unified silver |
 | `dbt_test_silver` | Bash | dbt test silver → grain + unified contract |
 | `dbt_run_gold` | Bash | dbt run gold → gold_skills_top + gold_vacancies_latest |
+| `dbt_test_gold` | Bash | dbt test gold → проверки обеих Gold-моделей |
 | `check_silver` | Python | SELECT snapshot_id из silver, проверка grain |
 
 **`check_bronze` логика выбора snapshot_id:**

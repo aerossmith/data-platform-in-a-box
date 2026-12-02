@@ -142,8 +142,23 @@ services:
       - ./config/elk/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
       - /var/lib/docker/containers:/var/lib/docker/containers:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
+      - clickhouse_logs:/var/log/dpib/clickhouse:ro
       - filebeat_data:/usr/share/filebeat/data
     mem_limit: 256m
+    depends_on:
+      - logstash
+    networks: [dpib_net]
+
+  filebeat-airflow:
+    image: docker.elastic.co/beats/filebeat:8.15.5
+    profiles: ["logging"]
+    user: root
+    command: ["-e", "--strict.perms=false"]
+    volumes:
+      - ./config/elk/filebeat-airflow.yml:/usr/share/filebeat/filebeat.yml:ro
+      - ./orchestration/logs:/var/log/dpib/airflow:ro
+      - filebeat_airflow_data:/usr/share/filebeat/data
+    mem_limit: 768m
     depends_on:
       - logstash
     networks: [dpib_net]
@@ -460,6 +475,7 @@ networks:
 volumes:
   elasticsearch_data:
   filebeat_data:
+  filebeat_airflow_data:
   postgres_data:
     name: dpib_postgres_data
   clickhouse_data:

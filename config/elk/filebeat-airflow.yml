@@ -1,0 +1,11 @@
+filebeat.inputs:
+  - type: filestream
+    id: dpib-airflow-task-files
+    harvester_limit: 20
+    close.on_state_change.inactive: 30s
+    paths:
+      - /var/log/dpib/airflow/dag_id=*/run_id=*/task_id=*/*.log
+      - /var/log/dpib/airflow/dag_id=*/run_id=*/task_id=*/map_index=*/*.log
+    fields: {dpib_log_source: airflow_task_file}
+output.logstash:
+  hosts: ["logstash:5044"]

@@ -1,0 +1,13 @@
+version: 2
+
+models:
+  - name: gold_skills_top
+    description: Топ навыков из вакансий HH; одна строка на навык.
+    columns:
+      - name: skill
+        data_tests:
+          - not_null
+          - unique
+      - name: vacancies_count
+        data_tests:
+          - not_null

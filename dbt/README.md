@@ -42,6 +42,10 @@ silver_vacancies_unified    dpib_silver table: общий контракт HH + 
 gold_vacancies_latest       dpib_gold   table: latest-вакансии двух источников
 ```
 
+`gold_vacancies_latest` ограничена последним наблюдением за 30 суток на момент
+пересборки; это не подтверждённый статус открытой вакансии. История остаётся в
+Bronze и Silver. Правило не применяется к `gold_skills_top`.
+
 ---
 
 ## Локальная разработка

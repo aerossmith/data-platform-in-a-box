@@ -384,6 +384,7 @@ def hh_vacancies_snapshot():
 
         session, referer = warmup_session(combo, prefix)
         all_rows = []
+        seen_ids = set()
         total_pages = None
 
         try:
@@ -425,8 +426,10 @@ def hh_vacancies_snapshot():
                     )
 
                 data = r.json()
-                items = data.get("items", [])
-                total_pages = data.get("pages", 0)
+                if not isinstance(data, dict) or not isinstance(data.get("items"), list) or not isinstance(data.get("pages"), int):
+                    raise RuntimeError(f"{prefix} HH вернул некорректный JSON на page={page}")
+                items = data["items"]
+                total_pages = data["pages"]
                 found = data.get("found", 0)
                 print(f"{prefix} page={page} got {len(items)} items (total found={found}, pages={total_pages})")
 
@@ -434,12 +437,19 @@ def hh_vacancies_snapshot():
                     break
 
                 for vac in items:
+                    raw_id = vac.get("id")
+                    vacancy_id = str(raw_id).strip() if raw_id is not None else ""
+                    if not vacancy_id:
+                        raise RuntimeError(f"{prefix} HH вернул вакансию без id на page={page}")
+                    if vacancy_id in seen_ids:
+                        continue
+                    seen_ids.add(vacancy_id)
                     all_rows.append({
                         "snapshot_id": snapshot_id,
                         "search_text": role,
                         "search_area": area,
                         "page_num":    page,
-                        "vacancy_id":  str(vac.get("id", "")),
+                        "vacancy_id":  vacancy_id,
                         "raw_json":    json.dumps(vac, ensure_ascii=False),
                     })
 
@@ -459,7 +469,7 @@ def hh_vacancies_snapshot():
         print(f"{prefix} fetched total {len(all_rows)} vacancies")
 
         if not all_rows:
-            return {"role": role, "area": area, "inserted": 0}
+            raise RuntimeError(f"{prefix} не получено вакансий; снимок неполный")
 
         client = clickhouse_connect.get_client(
             host=CH_HOST, port=CH_PORT,

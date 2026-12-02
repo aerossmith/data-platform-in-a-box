@@ -203,6 +203,17 @@ Airflow зафиксирован UID `prometheus`, для ClickHouse — `clickh
 это исключает ручную привязку datasource после запуска. Диагностика описана в
 `runbooks/grafana-provisioning-troubleshooting.md`.
 
+### Учебный ELK — дополнительный профиль
+
+Профиль `logging` добавляет Filebeat → Logstash → Elasticsearch → Kibana.
+Сейчас он собирает Docker stdout/stderr выбранных контейнеров DPIB, включая
+PostgreSQL и ClickHouse. Настроено дополнительное чтение файловых журналов
+Airflow и ClickHouse; поступление каждого источника нужно проверять отдельно.
+Индексы получают политику удаления через три дня после их
+создания. Это локальная песочница без авторизации Elasticsearch и Kibana,
+не production-конфигурация. Настройка и диагностика описаны в
+`runbooks/elk-local-logging.md`.
+
 ### Шаг 6 — Superset
 Профиль `viz`, подключение к ClickHouse и аналитические дашборды поверх
 `dpib_gold`. До начала этапа накопить несколько полных плановых циклов
